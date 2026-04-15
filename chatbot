@@ -1,0 +1,78 @@
+git init
+git add .
+git commit -m "Initial commit: chatbot with memory"
+git remote add origin https://github.com/YOUR_USERNAME/chatbot-with-memory.git
+git push -u origin main
+import os
+from anthropic import Anthropic
+
+# Initialize the Anthropic client
+# Make sure your ANTHROPIC_API_KEY environment variable is set
+client = Anthropic()
+
+# This list holds the full conversation history (memory!)
+conversation_history = []
+
+SYSTEM_PROMPT = """You are a friendly and helpful assistant named Memo. 
+You remember everything said in the conversation and refer back to it naturally.
+Keep your responses concise and conversational."""
+
+
+def chat(user_message: str) -> str:
+    """Send a message and get a response, maintaining conversation history."""
+    
+    # Add the user's message to history
+    conversation_history.append({
+        "role": "user",
+        "content": user_message
+    })
+
+    # Call the Anthropic API with the full history
+    response = client.messages.create(
+        model="claude-sonnet-4-20250514",
+        max_tokens=1024,
+        system=SYSTEM_PROMPT,
+        messages=conversation_history  # <-- this is the "memory"
+    )
+
+    assistant_message = response.content[0].text
+
+    # Add the assistant's reply to history too
+    conversation_history.append({
+        "role": "assistant",
+        "content": assistant_message
+    })
+
+    return assistant_message
+
+
+def show_history():
+    """Print the full conversation history."""
+    print("\n--- Conversation History ---")
+    for i, msg in enumerate(conversation_history):
+        role = "You" if msg["role"] == "user" else "Memo"
+        print(f"[{i+1}] {role}: {msg['content']}")
+    print("----------------------------\n")
+
+
+def main():
+    print("🤖 Memo - Chatbot with Memory")
+    print("Type 'quit' to exit, 'history' to see the full conversation.\n")
+
+    while True:
+        user_input = input("You: ").strip()
+
+        if not user_input:
+            continue
+        elif user_input.lower() == "quit":
+            print("Goodbye! 👋")
+            break
+        elif user_input.lower() == "history":
+            show_history()
+        else:
+            response = chat(user_input)
+            print(f"\nMemo: {response}\n")
+
+
+if __name__ == "__main__":
+    main()
